@@ -1,0 +1,15 @@
+# Meat Hub Git Ignore
+# Logs
+logs/*.log
+logs/.htaccess
+
+# Cache
+cache/*.cache
+cache/.htaccess
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# XAMPP Temp
+php_errors.log

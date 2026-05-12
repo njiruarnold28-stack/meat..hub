@@ -1,0 +1,71 @@
+# ───────────────────────────────────────────────────────────────
+# Meat Hub Kenya — Apache Security Configuration
+# ───────────────────────────────────────────────────────────────
+
+# 1. Disable directory listing
+Options -Indexes -ExecCGI
+
+# 2. Deny access to sensitive files & folders
+<FilesMatch "\.(sql|log|env|json|lock|md|git|sh|bak|conf)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block access to /includes, /logs directly
+    RewriteRule ^includes/ - [F,L]
+    RewriteRule ^logs/ - [F,L]
+
+    # Redirect all 404s to index.php
+    ErrorDocument 404 /index.php
+</IfModule>
+
+# 3. Secure HTTP Headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+
+    # Prevent caching of sensitive PHP responses
+    <FilesMatch "\.php$">
+        Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+        Header set Pragma "no-cache"
+    </FilesMatch>
+</IfModule>
+
+# 4. GZIP Compression for performance
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json
+</IfModule>
+
+# 5. Browser Caching for static assets
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+</IfModule>
+
+# 6. Block common attack patterns (SQL injection, XSS probes)
+<IfModule mod_rewrite.c>
+    RewriteCond %{QUERY_STRING} (\<|%3C).*script.*(\>|%3E) [NC,OR]
+    RewriteCond %{QUERY_STRING} GLOBALS(=|\[|\%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} _REQUEST(=|\[|\%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} base64_encode.*\(.*\) [OR]
+    RewriteCond %{QUERY_STRING} (\.\./|\.\.\\) [OR]
+    RewriteCond %{QUERY_STRING} (union|select|insert|drop|update|delete)\s [NC]
+    RewriteRule ^(.*)$ - [F,L]
+</IfModule>
+
+# 7. Block empty or suspicious User-Agents
+<IfModule mod_rewrite.c>
+    RewriteCond %{HTTP_USER_AGENT} ^$ [OR]
+    RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nessus|masscan|havij|nmap) [NC]
+    RewriteRule ^(.*)$ - [F,L]
+</IfModule>
